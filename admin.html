@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Admin — LuckyScratch</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-5 shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 font-extrabold text-xl flex items-center justify-center mx-auto mb-2">
+          A
+        </div>
+        <h1 class="font-extrabold text-xl">Login Admin LuckyScratch</h1>
+        <p class="text-xs text-slate-400">Masukkan PIN pengelola (default: <code>admin123</code>)</p>
+      </div>
+      <form id="loginForm" class="space-y-3">
+        <input id="pinInput" type="password" placeholder="Masukkan PIN" required
+          class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 outline-none text-sm text-center tracking-widest" />
+        <button type="submit" class="w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-sm hover:bg-amber-300 transition">
+          Masuk Panel Admin
+        </button>
+      </form>
+      <p id="loginError" class="text-xs text-rose-400 text-center hidden">PIN salah. Silakan coba lagi.</p>
+    </div>
+  </div>
+
+  <div id="adminApp" class="hidden min-h-screen flex flex-col">
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+      <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+        <div>
+          <h1 class="font-extrabold text-base">Panel Admin LuckyScratch</h1>
+          <p id="admSyncStatus" class="text-[11px] text-amber-300">Menghubungkan...</p>
+        </div>
+        <button id="btnLogout" type="button" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-xs font-bold transition">
+          Keluar
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto px-4 py-6 space-y-6">
+      <div class="flex flex-wrap gap-2">
+        <button data-tab="orders" type="button" class="adm-tab px-4 py-2 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">
+          Konfirmasi Pesanan
+        </button>
+        <button data-tab="scratched" type="button" class="adm-tab px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 text-slate-300">
+          Riwayat Pembeli &amp; Kode Voucher
+        </button>
+        <button data-tab="settings" type="button" class="adm-tab px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 text-slate-300">
+          Pengaturan Harga &amp; QRIS
+        </button>
+      </div>
+
+      <section id="panel-orders" class="adm-panel space-y-4">
+        <div>
+          <h2 class="font-bold text-lg">Daftar Pesanan Masuk</h2>
+          <p class="text-xs text-slate-400">Klik Konfirmasi setelah pembeli membayar QRIS untuk membuka kunci voucher dan membuat kode random unik.</p>
+        </div>
+        <div id="ordersList" class="space-y-3"></div>
+      </section>
+
+      <section id="panel-scratched" class="adm-panel hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-bold text-lg">Riwayat Pembeli &amp; Kode Voucher</h2>
+          <button id="btnExportCsv" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400">
+            Export CSV
+          </button>
+        </div>
+        <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-2xl">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-800/70 text-slate-300">
+              <tr>
+                <th class="p-3">ID</th>
+                <th class="p-3">Nama Pembeli</th>
+                <th class="p-3">No. HP</th>
+                <th class="p-3">Kode Voucher</th>
+                <th class="p-3">Status</th>
+                <th class="p-3">Waktu Gosok</th>
+              </tr>
+            </thead>
+            <tbody id="scratchedTableBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="panel-settings" class="adm-panel hidden">
+        <form id="settingsForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 max-w-2xl">
+          <h2 class="font-bold text-lg">Pengaturan Website Pembeli &amp; QRIS</h2>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Judul Website</label>
+              <input id="setTitle" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Harga per Voucher (Rp)</label>
+              <input id="setPrice" type="number" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Judul Hero</label>
+            <input id="setHeroTitle" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Deskripsi Hero</label>
+            <textarea id="setHeroDesc" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs"></textarea>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Nama Merchant QRIS</label>
+              <input id="setQrisName" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ID Merchant QRIS</label>
+              <input id="setQrisId" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs text-slate-400">Upload Gambar QRIS (JPG/PNG/WEBP)</label>
+            <div class="flex flex-wrap items-center gap-4 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+              <div class="w-24 h-24 rounded-lg bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+                <img id="qrisPreview" src="" alt="Preview QRIS" class="w-full h-full object-contain" />
+              </div>
+              <div class="flex-1 min-w-[200px] space-y-2">
+                <input id="setQrisFile" type="file" accept="image/*"
+                  class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-400 file:text-slate-950 hover:file:bg-amber-300 cursor-pointer" />
+                <p class="text-[11px] text-slate-400">Pilih gambar QRIS dari galeri/komputer. Gambar otomatis dikompres dan tersimpan.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Nomor WA Admin (awalan 62)</label>
+              <input id="setAdminWa" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">PIN Login Admin</label>
+              <input id="setPin" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            </div>
+          </div>
+          <button type="submit" class="px-6 py-3 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-sm hover:bg-amber-300 transition">
+            Simpan Perubahan
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white shadow-2xl hidden z-50"></div>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const cfg = window.LUCKY_CONFIG || {};
+    const APP_ID = cfg.APP_ID || "luckyscratch-prod";
+    const firebaseConfig = cfg.firebaseConfig || {};
+    const DEFAULT_SETTINGS = cfg.DEFAULT_SETTINGS || {
+      title: "LuckyScratch",
+      heroTitle: "Gosok Voucher & Dapatkan Kode Undian!",
+      heroDesc: "Masukkan data pembeli, lakukan pembayaran QRIS, lalu gosok voucher 1x pakai untuk membuka kode voucher random Anda.",
+      price: 10000,
+      qrisName: "LuckyScratch Store",
+      qrisId: "ID1234567890",
+      qrisImage: "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=QRIS-LUCKYSCRATCH",
+      adminWa: "6281234567890",
+      adminPin: "admin123"
+    };
+
+    const isFirebaseConfigured =
+      firebaseConfig.apiKey &&
+      firebaseConfig.projectId &&
+      !String(firebaseConfig.apiKey).startsWith("ISI_") &&
+      !String(firebaseConfig.projectId).startsWith("ISI_");
+
+    const STORE_SETTINGS = "ls_settings_v10";
+    const STORE_ORDERS = "ls_orders_v10";
+    const SESSION_KEY = "ls_admin_logged_in_v10";
+    const LAST_TAB_KEY = "ls_admin_last_tab_v10";
+
+    let db = null;
+    const basePath = `artifacts/${APP_ID}/public/data`;
+    const admSyncEl = document.getElementById("admSyncStatus");
+
+    if (isFirebaseConfigured) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        admSyncEl.textContent = "Terhubung Firestore (Lintas HP)";
+        admSyncEl.className = "text-[11px] text-emerald-400";
+      } catch (err) {
+        console.error(err);
+        admSyncEl.textContent = "Fallback Lokal (Cek config.js)";
+        admSyncEl.className = "text-[11px] text-amber-300";
+      }
+    } else {
+      admSyncEl.textContent = "Skala Ramai + Token Admin";
+      admSyncEl.className = "text-[11px] text-amber-300";
+    }
+
+    function getLocalSettings() {
+      try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(STORE_SETTINGS) || "{}") }; }
+      catch { return { ...DEFAULT_SETTINGS }; }
+    }
+    function saveLocalSettings(s) { localStorage.setItem(STORE_SETTINGS, JSON.stringify(s)); }
+    function getLocalOrders() {
+      try { return JSON.parse(localStorage.getItem(STORE_ORDERS) || "[]"); }
+      catch { return []; }
+    }
+    function saveLocalOrders(list) { localStorage.setItem(STORE_ORDERS, JSON.stringify(list)); }
+
+    let settings = getLocalSettings();
+    let allOrders = getLocalOrders();
+    let currentQrisDataUrl = settings.qrisImage;
+
+    
+    const API_URL = "./api/state";
+    let cloudAvailable = false;
+
+    async function apiGetState() {
+      try {
+        const res = await fetch(API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("API status " + res.status);
+        const data = await res.json();
+        if (data && data.ok) {
+          cloudAvailable = true;
+          return data;
+        }
+      } catch (_) {
+        cloudAvailable = false;
+      }
+      return null;
+    }
+
+    const TOKEN_KEY = "ls_admin_token_v10";
+    function getAdminToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
+    function setAdminToken(t) { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); }
+
+    async function apiGetState() {
+      try {
+        const headers = {};
+        const tok = getAdminToken();
+        if (tok) headers["Authorization"] = "Bearer " + tok;
+        const res = await fetch(API_URL, { cache: "no-store", headers });
+        if (!res.ok) throw new Error("API status " + res.status);
+        const data = await res.json();
+        if (data && data.ok) {
+          cloudAvailable = true;
+          return data;
+        }
+      } catch (_) {
+        cloudAvailable = false;
+      }
+      return null;
+    }
+
+    async function apiPost(payload) {
+      try {
+        const headers = { "Content-Type": "application/json" };
+        const tok = getAdminToken();
+        if (tok) headers["Authorization"] = "Bearer " + tok;
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("API status " + res.status);
+        const data = await res.json();
+        if (data && data.ok) {
+          cloudAvailable = true;
+          return data;
+        }
+      } catch (_) {
+        cloudAvailable = false;
+      }
+      return null;
+    }
+
+    const rupiah = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__admToast);
+      window.__admToast = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function generateRandomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const pick = (len) => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+      return `LS-${pick(4)}-${pick(4)}`;
+    }
+
+    function fillSettingsForm() {
+      settings = getLocalSettings();
+      document.getElementById("setTitle").value = settings.title;
+      document.getElementById("setPrice").value = settings.price;
+      document.getElementById("setHeroTitle").value = settings.heroTitle;
+      document.getElementById("setHeroDesc").value = settings.heroDesc;
+      document.getElementById("setQrisName").value = settings.qrisName;
+      document.getElementById("setQrisId").value = settings.qrisId;
+      document.getElementById("qrisPreview").src = settings.qrisImage || DEFAULT_SETTINGS.qrisImage;
+      currentQrisDataUrl = settings.qrisImage || DEFAULT_SETTINGS.qrisImage;
+      document.getElementById("setAdminWa").value = settings.adminWa;
+      document.getElementById("setPin").value = settings.adminPin;
+    }
+    fillSettingsForm();
+
+    if (db) {
+      onSnapshot(doc(db, basePath, "config", "settings"), (snap) => {
+        if (snap.exists()) {
+          settings = { ...settings, ...snap.data() };
+          saveLocalSettings(settings);
+          fillSettingsForm();
+        }
+      }, (err) => console.error(err));
+    }
+
+    document.getElementById("setQrisFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file || !file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width; canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          currentQrisDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          document.getElementById("qrisPreview").src = currentQrisDataUrl;
+          showToast("Gambar QRIS siap disimpan! Klik Simpan Perubahan.");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function activateTab(tabName) {
+      localStorage.setItem(LAST_TAB_KEY, tabName);
+      document.querySelectorAll(".adm-tab").forEach(b => {
+        b.className = b.dataset.tab === tabName
+          ? "adm-tab px-4 py-2 rounded-xl text-xs font-bold bg-amber-400 text-slate-950"
+          : "adm-tab px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 text-slate-300";
+      });
+      document.querySelectorAll(".adm-panel").forEach(p => p.classList.add("hidden"));
+      const target = document.getElementById("panel-" + tabName);
+      if (target) target.classList.remove("hidden");
+    }
+    document.querySelectorAll(".adm-tab").forEach((btn) => { btn.onclick = () => activateTab(btn.dataset.tab); });
+
+    let adminSubscribed = false;
+    function showDashboard() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("adminApp").classList.remove("hidden");
+      fillSettingsForm();
+      activateTab(localStorage.getItem(LAST_TAB_KEY) || "orders");
+
+      if (db && !adminSubscribed) {
+        adminSubscribed = true;
+        onSnapshot(collection(db, basePath, "orders"), (snap) => {
+          allOrders = snap.docs.map(d => d.data());
+          renderOrders();
+          renderScratched();
+        }, (err) => {
+          console.error(err);
+          allOrders = getLocalOrders();
+          renderOrders();
+          renderScratched();
+        });
+      } else if (!db) {
+        allOrders = getLocalOrders();
+        renderOrders();
+        renderScratched();
+      }
+    }
+
+    document.getElementById("loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const pin = document.getElementById("pinInput").value.trim();
+      const loginRes = await apiPost({ action: "admin_login", pin });
+      if (loginRes && loginRes.token) {
+        setAdminToken(loginRes.token);
+        sessionStorage.setItem(SESSION_KEY, "1");
+        if (loginRes.settings) {
+          settings = { ...DEFAULT_SETTINGS, ...loginRes.settings };
+          saveLocalSettings(settings);
+        }
+        if (Array.isArray(loginRes.orders)) {
+          saveLocalOrders(loginRes.orders);
+          allOrders = loginRes.orders;
+        }
+        document.getElementById("loginError").classList.add("hidden");
+        document.getElementById("pinInput").value = "";
+        showDashboard();
+        return;
+      }
+      // Fallback lokal jika di luar Netlify
+      settings = getLocalSettings();
+      if (!cloudAvailable && pin === settings.adminPin) {
+        sessionStorage.setItem(SESSION_KEY, "1");
+        document.getElementById("loginError").classList.add("hidden");
+        document.getElementById("pinInput").value = "";
+        showDashboard();
+      } else {
+        document.getElementById("loginError").classList.remove("hidden");
+      }
+    };
+
+    document.getElementById("btnLogout").onclick = () => {
+      sessionStorage.removeItem(SESSION_KEY); setAdminToken("");
+      document.getElementById("adminApp").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+      showToast("Berhasil keluar. Data & pengaturan tetap tersimpan.");
+    };
+
+    function renderOrders() {
+      const box = document.getElementById("ordersList");
+      const active = allOrders.filter(o => o.status === "pending");
+      if (!active.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada pesanan menunggu konfirmasi.</p>`;
+        return;
+      }
+      box.innerHTML = active.map(o => `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-sm text-amber-400">${o.id} • ${o.name}</p>
+            <p class="text-xs text-slate-400">${o.phone} • ${rupiah(o.amount)}</p>
+          </div>
+          <button onclick="window.approveOrder('${o.id}')" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400">
+            Konfirmasi &amp; Buka Voucher
+          </button>
+        </div>
+      `).join("");
+    }
+
+    window.approveOrder = async (orderId) => {
+      const cloudRes = await apiPost({ action: "approve_order", orderId });
+      if (cloudRes && cloudRes.order) {
+        const orders = getLocalOrders();
+        const idx = orders.findIndex(o => o.id === orderId);
+        if (idx !== -1) orders[idx] = cloudRes.order;
+        else orders.unshift(cloudRes.order);
+        saveLocalOrders(orders);
+        allOrders = orders;
+        renderOrders();
+        renderScratched();
+        showToast(`Pesanan ${orderId} dikonfirmasi! Kode random: ${cloudRes.order.voucherCode}`);
+        return;
+      }
+
+      const existingCodes = new Set(allOrders.map(o => o.voucherCode).filter(Boolean));
+      let randomCode = generateRandomCode();
+      while (existingCodes.has(randomCode)) randomCode = generateRandomCode();
+
+      const localOrders = getLocalOrders();
+      const idx = localOrders.findIndex(o => o.id === orderId);
+      if (idx !== -1) {
+        localOrders[idx].status = "approved";
+        localOrders[idx].voucherCode = randomCode;
+        saveLocalOrders(localOrders); if (bc) bc.postMessage({ type: "orders" });
+      }
+      allOrders = localOrders;
+      renderOrders();
+      renderScratched();
+      showToast(`Pesanan ${orderId} dikonfirmasi (lokal)! Kode random: ${randomCode}`);
+    };
+
+    function formatDate(val) {
+      if (!val) return "-";
+      if (typeof val === "object" && typeof val.toDate === "function") return val.toDate().toLocaleString("id-ID");
+      return new Date(val).toLocaleString("id-ID");
+    }
+
+    function renderScratched() {
+      const tbody = document.getElementById("scratchedTableBody");
+      const list = allOrders.filter(o => o.status === "approved" || o.status === "scratched");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada riwayat pembeli dengan kode voucher.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(o => {
+        const st = o.status === "scratched"
+          ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">Sudah Digosok</span>`
+          : `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Siap Digosok</span>`;
+        return `
+          <tr>
+            <td class="p-3 font-bold text-amber-400">${o.id}</td>
+            <td class="p-3">${o.name}</td>
+            <td class="p-3">${o.phone}</td>
+            <td class="p-3 font-mono font-bold text-emerald-400">${o.voucherCode}</td>
+            <td class="p-3">${st}</td>
+            <td class="p-3 text-slate-400">${formatDate(o.scratchedAt)}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    document.getElementById("btnExportCsv").onclick = () => {
+      const list = allOrders.filter(o => o.status === "approved" || o.status === "scratched");
+      let csv = "ID,Nama,NoHP,KodeVoucher,Status,WaktuGosok\n";
+      list.forEach(o => {
+        csv += `"${o.id}","${o.name}","${o.phone}","${o.voucherCode}","${o.status}","${formatDate(o.scratchedAt)}"\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "riwayat-pembeli-luckyscratch.csv";
+      a.click();
+    };
+
+    document.getElementById("settingsForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const updated = {
+        title: document.getElementById("setTitle").value.trim() || DEFAULT_SETTINGS.title,
+        price: Number(document.getElementById("setPrice").value) || DEFAULT_SETTINGS.price,
+        heroTitle: document.getElementById("setHeroTitle").value.trim() || DEFAULT_SETTINGS.heroTitle,
+        heroDesc: document.getElementById("setHeroDesc").value.trim() || DEFAULT_SETTINGS.heroDesc,
+        qrisName: document.getElementById("setQrisName").value.trim() || DEFAULT_SETTINGS.qrisName,
+        qrisId: document.getElementById("setQrisId").value.trim() || DEFAULT_SETTINGS.qrisId,
+        qrisImage: currentQrisDataUrl || DEFAULT_SETTINGS.qrisImage,
+        adminWa: document.getElementById("setAdminWa").value.trim() || DEFAULT_SETTINGS.adminWa,
+        adminPin: document.getElementById("setPin").value.trim() || DEFAULT_SETTINGS.adminPin
+      };
+      saveLocalSettings(updated); if (bc) bc.postMessage({ type: "settings" });
+      settings = updated;
+      const cloudRes = await apiPost({ action: "save_settings", settings: updated });
+      if (cloudRes && cloudRes.settings) {
+        settings = cloudRes.settings;
+        saveLocalSettings(settings);
+        showToast("Pengaturan & QRIS tersimpan lintas HP & jaringan!");
+      } else {
+        showToast("Pengaturan tersimpan di mode lokal.");
+      }
+    };
+
+    
+    const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("luckyscratch_v10") : null;
+    if (bc) {
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === "orders" && sessionStorage.getItem(SESSION_KEY) === "1") {
+          allOrders = getLocalOrders();
+          renderOrders();
+          renderScratched();
+        }
+      };
+    }
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === STORE_ORDERS && sessionStorage.getItem(SESSION_KEY) === "1") {
+        allOrders = getLocalOrders();
+        renderOrders();
+        renderScratched();
+      }
+    });
+    async function syncAdminCloud() {
+      const state = await apiGetState();
+      if (!state) return;
+      if (state.settings) {
+        settings = { ...DEFAULT_SETTINGS, ...state.settings };
+        saveLocalSettings(settings);
+      }
+      if (Array.isArray(state.orders)) {
+        saveLocalOrders(state.orders);
+        if (sessionStorage.getItem(SESSION_KEY) === "1") {
+          allOrders = state.orders;
+          renderOrders();
+          renderScratched();
+        }
+      }
+    }
+    syncAdminCloud();
+    setInterval(syncAdminCloud, 2500);
+
+    if (sessionStorage.getItem(SESSION_KEY) === "1") {
+      showDashboard();
+    }
+  </script>
+</body>
+</html>

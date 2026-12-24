@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LuckyScratch — Beli & Gosok Voucher Undian</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    #scratchCanvas { touch-action: none; cursor: crosshair; }
+
+    @keyframes popUnlock {
+      0% { transform: scale(0.92); opacity: 0.5; }
+      50% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-unlock {
+      animation: popUnlock 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .shimmer-border {
+      background: linear-gradient(90deg, rgba(251,191,36,0.2), rgba(251,191,36,0.9), rgba(251,191,36,0.2));
+      background-size: 200% 100%;
+      animation: shimmer 2.5s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-extrabold text-lg">
+          L
+        </div>
+        <div>
+          <h1 id="siteTitle" class="font-extrabold text-base leading-tight">LuckyScratch</h1>
+          <p id="syncStatus" class="text-[11px] text-amber-300 font-medium">Menghubungkan...</p>
+        </div>
+      </div>
+      <div id="priceBadge" class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 font-bold text-xs">
+        Rp 10.000 / Voucher
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner Mode -->
+  <div id="configWarning" class="hidden bg-amber-500/15 border-b border-amber-400/40 text-amber-200 text-xs px-4 py-2.5 text-center">
+    <b>Mode Lokal Aktif:</b> Pesanan tersimpan di perangkat ini. Untuk sinkronisasi lintas HP ke publik, hubungkan Firebase di <code>config.js</code>.
+  </div>
+
+  <!-- Main -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 space-y-6">
+    <section class="text-center space-y-2 py-1">
+      <h2 id="heroTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+        Gosok Voucher &amp; Dapatkan Kode Undian!
+      </h2>
+      <p id="heroDesc" class="text-sm text-slate-400 max-w-xl mx-auto">
+        Masukkan data pembeli, lakukan pembayaran QRIS, lalu gosok voucher 1x pakai untuk membuka kode voucher random Anda.
+      </p>
+    </section>
+
+    <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-2xl border border-slate-800 max-w-md mx-auto">
+      <button id="tabBuy" type="button" class="py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-slate-950 transition">
+        Data Pembeli
+      </button>
+      <button id="tabVoucher" type="button" class="py-2.5 rounded-xl text-sm font-bold text-slate-400 hover:text-white transition">
+        Voucher &amp; QRIS
+      </button>
+    </div>
+
+    <!-- Section 1: Form Data Pembeli -->
+    <section id="sectionBuy" class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl max-w-lg mx-auto">
+      <div>
+        <h3 class="font-bold text-lg text-white">1. Masukkan Data Pembeli</h3>
+        <p class="text-xs text-slate-400">Setelah klik lanjut, Anda langsung diarahkan ke halaman Voucher &amp; QRIS.</p>
+      </div>
+
+      <form id="buyForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nama Lengkap</label>
+          <input id="buyerName" type="text" required placeholder="Contoh: Budi Santoso"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nomor WhatsApp / HP</label>
+          <input id="buyerPhone" type="tel" required placeholder="Contoh: 081234567890"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 outline-none text-sm" />
+        </div>
+        <button type="submit" id="btnCreateOrder"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-sm hover:brightness-110 transition">
+          Lanjut ke Voucher &amp; Pembayaran QRIS
+        </button>
+      </form>
+    </section>
+
+    <!-- Section 2: Voucher + Gambar QRIS -->
+    <section id="sectionVoucher" class="hidden space-y-5">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold text-slate-400 pl-1">Cek ID Pesanan:</span>
+        <input id="orderIdInput" type="text" placeholder="Contoh: LS-84920"
+          class="flex-1 min-w-[140px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 outline-none text-xs uppercase" />
+        <button id="btnLoadOrder" type="button"
+          class="px-4 py-2 rounded-xl bg-slate-100 text-slate-950 font-bold text-xs hover:bg-white transition">
+          Cari
+        </button>
+      </div>
+
+      <div id="orderContainer" class="hidden space-y-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] text-slate-400">ID Pesanan</p>
+            <p id="displayOrderId" class="font-extrabold text-lg text-amber-400 leading-tight">-</p>
+            <p id="displayBuyerInfo" class="text-xs text-slate-300 mt-0.5">-</p>
+          </div>
+          <span id="statusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300">
+            Menunggu Pembayaran
+          </span>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-5 items-start">
+          <!-- Voucher -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4">
+            <div class="text-center">
+              <h4 class="font-extrabold text-base text-white">Voucher Undian Anda</h4>
+              <p id="scratchHint" class="text-xs text-slate-400 mt-0.5">
+                Voucher masih terkunci. Selesaikan pembayaran QRIS terlebih dahulu untuk membukanya.
+              </p>
+            </div>
+
+            <div id="voucherCardWrap" class="relative w-full h-52 rounded-2xl overflow-hidden border-2 border-slate-700 select-none shadow-2xl">
+              <div id="voucherInner" class="w-full h-full bg-gradient-to-br from-slate-800 to-slate-950 flex flex-col items-center justify-center p-4 text-center">
+                <p class="text-[11px] uppercase tracking-widest text-amber-400 font-bold mb-2">Kode Voucher Anda</p>
+                <p id="voucherCodeText" class="text-2xl sm:text-3xl font-mono font-extrabold tracking-widest text-white">TERKUNCI</p>
+                <p id="unlockedSubtext" class="text-[11px] text-emerald-400 mt-2 hidden">Berhasil dibuka &amp; tercatat di sistem admin!</p>
+              </div>
+
+              <canvas id="scratchCanvas" class="absolute inset-0 w-full h-full hidden"></canvas>
+
+              <div id="lockedOverlay" class="absolute inset-0 bg-slate-900/95 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center space-y-2">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400 text-2xl">
+                  🔒
+                </div>
+                <p class="font-extrabold text-sm text-white">Voucher Belum Bisa Digosok</p>
+                <p class="text-[11px] text-slate-300 leading-relaxed max-w-xs">
+                  Scan <b>QRIS di samping</b>, lalu kirim bukti bayar ke WhatsApp Admin. Setelah dikonfirmasi admin, voucher otomatis terbuka untuk digosok 1x pakai.
+                </p>
+              </div>
+            </div>
+
+            <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+
+            <div id="scratchedActions" class="hidden flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button id="btnCopyCode" type="button"
+                class="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">
+                Salin Kode Voucher
+              </button>
+              <a id="btnClaimWa" href="#" target="_blank" rel="noopener noreferrer"
+                class="flex-1 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs text-center transition">
+                Kirim Kode ke WA Admin
+              </a>
+            </div>
+          </div>
+
+          <!-- QRIS -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 text-center space-y-4">
+            <div>
+              <h4 class="font-extrabold text-base text-white">Pembayaran QRIS</h4>
+              <p class="text-xs text-slate-400 mt-0.5">Scan kode di bawah untuk membayar voucher Anda.</p>
+            </div>
+
+            <div class="inline-block bg-white p-3.5 rounded-2xl shadow-lg">
+              <img id="qrisImage" src="" alt="QRIS Pembayaran" class="w-52 h-52 object-contain mx-auto" />
+              <p id="qrisMerchantName" class="text-slate-900 font-extrabold text-sm mt-2">LuckyScratch Store</p>
+              <p id="qrisMerchantId" class="text-slate-500 text-[11px]">ID: -</p>
+            </div>
+
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+              <p class="text-slate-400">Total Pembayaran:</p>
+              <p id="qrisAmount" class="font-extrabold text-amber-400 text-lg">Rp 0</p>
+            </div>
+
+            <a id="btnSendWa" href="#" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 w-full px-5 py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs hover:bg-emerald-400 transition">
+              Kirim Bukti Bayar ke WhatsApp Admin
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white shadow-2xl hidden z-50"></div>
+
+  <footer class="border-t border-slate-800/70 py-4 text-center text-[11px] text-slate-500">
+    &copy; <span id="footerYear"></span> LuckyScratch. Seluruh transaksi diverifikasi admin.
+  </footer>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const cfg = window.LUCKY_CONFIG || {};
+    const APP_ID = cfg.APP_ID || "luckyscratch-prod";
+    const firebaseConfig = cfg.firebaseConfig || {};
+    const DEFAULT_SETTINGS = cfg.DEFAULT_SETTINGS || {
+      title: "LuckyScratch",
+      heroTitle: "Gosok Voucher & Dapatkan Kode Undian!",
+      heroDesc: "Masukkan data pembeli, lakukan pembayaran QRIS, lalu gosok voucher 1x pakai untuk membuka kode voucher random Anda.",
+      price: 10000,
+      qrisName: "LuckyScratch Store",
+      qrisId: "ID1234567890",
+      qrisImage: "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=QRIS-LUCKYSCRATCH",
+      adminWa: "6281234567890"
+    };
+
+    const isFirebaseConfigured =
+      firebaseConfig.apiKey &&
+      firebaseConfig.projectId &&
+      !String(firebaseConfig.apiKey).startsWith("ISI_") &&
+      !String(firebaseConfig.projectId).startsWith("ISI_");
+
+    const STORE_SETTINGS = "ls_settings_v10";
+    const STORE_ORDERS = "ls_orders_v10";
+
+    document.getElementById("footerYear").textContent = new Date().getFullYear();
+
+    let db = null;
+    const basePath = `artifacts/${APP_ID}/public/data`;
+    const syncEl = document.getElementById("syncStatus");
+    const warnEl = document.getElementById("configWarning");
+
+    if (isFirebaseConfigured) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        syncEl.textContent = "Terhubung Firestore (Lintas HP)";
+        syncEl.className = "text-[11px] text-emerald-400 font-medium";
+      } catch (err) {
+        console.error(err);
+        // standalone mode
+        syncEl.textContent = "Fallback Lokal (Cek config.js)";
+        syncEl.className = "text-[11px] text-amber-300 font-medium";
+      }
+    } else {
+      // standalone mode
+      syncEl.textContent = "Skala Ramai (Per-Order Blobs)";
+      syncEl.className = "text-[11px] text-amber-300 font-medium";
+    }
+
+    function getLocalSettings() {
+      try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(STORE_SETTINGS) || "{}") }; }
+      catch { return { ...DEFAULT_SETTINGS }; }
+    }
+    function getLocalOrders() {
+      try { return JSON.parse(localStorage.getItem(STORE_ORDERS) || "[]"); }
+      catch { return []; }
+    }
+    function saveLocalOrders(list) {
+      localStorage.setItem(STORE_ORDERS, JSON.stringify(list));
+    }
+
+    let appSettings = getLocalSettings();
+    let currentOrder = null;
+    let unsubOrder = null;
+    let isDrawing = false;
+    let isUnlocked = false;
+    let canvasInitializedForOrder = null;
+
+    
+    const API_URL = "./api/state";
+    let cloudAvailable = false;
+
+    async function apiGetState() {
+      try {
+        const res = await fetch(API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("API status " + res.status);
+        const data = await res.json();
+        if (data && data.ok) {
+          cloudAvailable = true;
+          return data;
+        }
+      } catch (_) {
+        cloudAvailable = false;
+      }
+      return null;
+    }
+
+    async function apiPost(payload) {
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("API status " + res.status);
+        const data = await res.json();
+        if (data && data.ok) {
+          cloudAvailable = true;
+          return data;
+        }
+      } catch (_) {
+        cloudAvailable = false;
+      }
+      return null;
+    }
+
+    const rupiah = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function applySettingsUI() {
+      document.getElementById("siteTitle").textContent = appSettings.title;
+      document.getElementById("heroTitle").textContent = appSettings.heroTitle;
+      document.getElementById("heroDesc").textContent = appSettings.heroDesc;
+      document.getElementById("priceBadge").textContent = rupiah(appSettings.price) + " / Voucher";
+      document.getElementById("qrisImage").src = appSettings.qrisImage || DEFAULT_SETTINGS.qrisImage;
+      document.getElementById("qrisMerchantName").textContent = appSettings.qrisName;
+      document.getElementById("qrisMerchantId").textContent = "ID: " + appSettings.qrisId;
+      document.getElementById("qrisAmount").textContent = rupiah(currentOrder ? currentOrder.amount : appSettings.price);
+    }
+    applySettingsUI();
+
+    const tabBuy = document.getElementById("tabBuy");
+    const tabVoucher = document.getElementById("tabVoucher");
+    const sectionBuy = document.getElementById("sectionBuy");
+    const sectionVoucher = document.getElementById("sectionVoucher");
+
+    function switchTab(tab) {
+      if (tab === "buy") {
+        sectionBuy.classList.remove("hidden");
+        sectionVoucher.classList.add("hidden");
+        tabBuy.className = "py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-slate-950 transition";
+        tabVoucher.className = "py-2.5 rounded-xl text-sm font-bold text-slate-400 hover:text-white transition";
+      } else {
+        sectionBuy.classList.add("hidden");
+        sectionVoucher.classList.remove("hidden");
+        tabVoucher.className = "py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-slate-950 transition";
+        tabBuy.className = "py-2.5 rounded-xl text-sm font-bold text-slate-400 hover:text-white transition";
+      }
+    }
+    tabBuy.onclick = () => switchTab("buy");
+    tabVoucher.onclick = () => switchTab("voucher");
+
+    if (db) {
+      onSnapshot(doc(db, basePath, "config", "settings"), (snap) => {
+        if (snap.exists()) {
+          appSettings = { ...appSettings, ...snap.data() };
+          localStorage.setItem(STORE_SETTINGS, JSON.stringify(appSettings));
+          applySettingsUI();
+        }
+      }, (err) => console.error(err));
+    }
+
+    document.getElementById("buyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("buyerName").value.trim();
+      const phone = document.getElementById("buyerPhone").value.trim();
+      if (!name || !phone) return;
+
+      const orderId = "LS-" + Math.floor(10000 + Math.random() * 90000);
+      const newOrder = {
+        id: orderId,
+        name,
+        phone,
+        amount: Number(appSettings.price),
+        status: "pending",
+        voucherCode: "",
+        createdAt: new Date().toISOString(),
+        scratchedAt: null
+      };
+
+      let createdOrder = newOrder;
+      const cloudRes = await apiPost({ action: "create_order", name, phone });
+      if (cloudRes && cloudRes.order) createdOrder = cloudRes.order;
+      const orders = getLocalOrders();
+      orders.unshift(createdOrder);
+      saveLocalOrders(orders); if (bc) bc.postMessage({ type: "orders" });
+      localStorage.setItem("ls_last_order", createdOrder.id);
+      document.getElementById("orderIdInput").value = createdOrder.id;
+      currentOrder = createdOrder;
+      canvasInitializedForOrder = null;
+      switchTab("voucher");
+      document.getElementById("orderContainer").classList.remove("hidden");
+      renderOrder(createdOrder);
+      showToast(cloudAvailable ? "Pesanan masuk ke Admin lintas HP! Silakan bayar QRIS." : "Pesanan dibuat (mode lokal).");
+
+      if (db) {
+        try {
+          await setDoc(doc(db, basePath, "orders", orderId), {
+            ...newOrder,
+            createdAt: serverTimestamp(),
+            scratchedAt: null
+          });
+          watchOrderFirestore(orderId);
+          showToast("Pesanan terkirim ke Admin! Silakan bayar QRIS.");
+        } catch (err) {
+          console.error(err);
+          showToast("Tersimpan lokal. Periksa Firestore Rules untuk lintas HP.");
+        }
+      } else {
+        showToast("Mode lokal aktif: scan QRIS di samping.");
+      }
+    });
+
+    document.getElementById("btnLoadOrder").onclick = () => {
+      const id = document.getElementById("orderIdInput").value.trim().toUpperCase();
+      if (!id) return showToast("Masukkan ID Pesanan terlebih dahulu.");
+      localStorage.setItem("ls_last_order", id);
+      canvasInitializedForOrder = null;
+      if (db) watchOrderFirestore(id);
+      else loadOrderLocal(id, true);
+    };
+
+    function watchOrderFirestore(orderId) {
+      if (unsubOrder) unsubOrder();
+      unsubOrder = onSnapshot(doc(db, basePath, "orders", orderId), (snap) => {
+        const container = document.getElementById("orderContainer");
+        if (!snap.exists()) {
+          loadOrderLocal(orderId, false);
+          return;
+        }
+        currentOrder = snap.data();
+        container.classList.remove("hidden");
+        renderOrder(currentOrder);
+      }, (err) => {
+        console.error(err);
+        loadOrderLocal(orderId, false);
+      });
+    }
+
+    function loadOrderLocal(orderId, showErr = false) {
+      const found = getLocalOrders().find(o => o.id === orderId);
+      const container = document.getElementById("orderContainer");
+      if (!found) {
+        if (showErr) showToast("ID Pesanan tidak ditemukan.");
+        container.classList.add("hidden");
+        return;
+      }
+      currentOrder = found;
+      container.classList.remove("hidden");
+      renderOrder(found);
+    }
+
+    function renderOrder(order) {
+      document.getElementById("displayOrderId").textContent = order.id;
+      document.getElementById("displayBuyerInfo").textContent = `${order.name} • ${order.phone}`;
+      document.getElementById("qrisAmount").textContent = rupiah(order.amount);
+
+      const badge = document.getElementById("statusBadge");
+      const lockedOverlay = document.getElementById("lockedOverlay");
+      const scratchCanvas = document.getElementById("scratchCanvas");
+      const scratchedActions = document.getElementById("scratchedActions");
+      const scratchHint = document.getElementById("scratchHint");
+      const unlockedSubtext = document.getElementById("unlockedSubtext");
+      const voucherCardWrap = document.getElementById("voucherCardWrap");
+      const voucherInner = document.getElementById("voucherInner");
+
+      const waMsg = encodeURIComponent(
+        `Halo Admin, saya sudah bayar QRIS untuk Voucher LuckyScratch.\nID Pesanan: ${order.id}\nNama: ${order.name}\nNo HP: ${order.phone}\nNominal: ${rupiah(order.amount)}\nMohon segera dikonfirmasi agar voucher bisa digosok.`
+      );
+      document.getElementById("btnSendWa").href = `https://wa.me/${appSettings.adminWa}?text=${waMsg}`;
+
+      if (order.status === "pending") {
+        badge.textContent = "Menunggu Pembayaran";
+        badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300";
+        lockedOverlay.classList.remove("hidden");
+        scratchCanvas.classList.add("hidden");
+        scratchedActions.classList.add("hidden");
+        unlockedSubtext.classList.add("hidden");
+        voucherCardWrap.className = "relative w-full h-52 rounded-2xl overflow-hidden border-2 border-slate-700 select-none shadow-2xl";
+        document.getElementById("voucherCodeText").textContent = "TERKUNCI";
+        scratchHint.textContent = "Lakukan pembayaran QRIS terlebih dahulu untuk membuka dan menggosok voucher.";
+      } else if (order.status === "approved") {
+        badge.textContent = "Siap Digosok (1x Pakai)";
+        badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300";
+        lockedOverlay.classList.add("hidden");
+        scratchCanvas.classList.remove("hidden");
+        scratchedActions.classList.add("hidden");
+        unlockedSubtext.classList.add("hidden");
+        voucherCardWrap.className = "relative w-full h-52 rounded-2xl overflow-hidden border-2 border-amber-400/70 select-none shadow-2xl";
+        document.getElementById("voucherCodeText").textContent = order.voucherCode;
+        scratchHint.textContent = "Pembayaran diterima! Gosok lapisan perak di bawah dengan jari atau mouse.";
+
+        if (canvasInitializedForOrder !== order.id) {
+          canvasInitializedForOrder = order.id;
+          initScratchCanvas();
+        }
+      } else if (order.status === "scratched") {
+        badge.textContent = "Sudah Digosok (Terpakai)";
+        badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300";
+        lockedOverlay.classList.add("hidden");
+        scratchCanvas.classList.add("hidden");
+        scratchedActions.classList.remove("hidden");
+        unlockedSubtext.classList.remove("hidden");
+        voucherCardWrap.className = "relative w-full h-52 rounded-2xl overflow-hidden p-[2px] shimmer-border select-none shadow-2xl";
+        voucherInner.classList.add("rounded-[14px]", "animate-unlock");
+        document.getElementById("voucherCodeText").textContent = order.voucherCode;
+        scratchHint.textContent = "Voucher sudah terbuka & tercatat di riwayat admin.";
+
+        const claimMsg = encodeURIComponent(
+          `Halo Admin, saya sudah menggosok voucher LuckyScratch.\nID Pesanan: ${order.id}\nNama: ${order.name}\nNo HP: ${order.phone}\nKode Voucher: ${order.voucherCode}`
+        );
+        document.getElementById("btnClaimWa").href = `https://wa.me/${appSettings.adminWa}?text=${claimMsg}`;
+      }
+    }
+
+    document.getElementById("btnCopyCode").onclick = async () => {
+      if (!currentOrder?.voucherCode) return;
+      try {
+        await navigator.clipboard.writeText(currentOrder.voucherCode);
+        showToast("Kode voucher berhasil disalin!");
+      } catch {
+        showToast("Kode: " + currentOrder.voucherCode);
+      }
+    };
+
+    function launchConfetti() {
+      const c = document.getElementById("confettiCanvas");
+      c.classList.remove("hidden");
+      const ctx = c.getContext("2d");
+      c.width = window.innerWidth;
+      c.height = window.innerHeight;
+      const colors = ["#fbbf24", "#34d399", "#38bdf8", "#f472b6", "#ffffff"];
+      const particles = Array.from({ length: 90 }, () => ({
+        x: c.width / 2, y: c.height / 2,
+        vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.8) * 14,
+        size: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 90
+      }));
+      function frame() {
+        ctx.clearRect(0, 0, c.width, c.height);
+        let alive = false;
+        particles.forEach((p) => {
+          if (p.life <= 0) return;
+          alive = true;
+          p.x += p.vx; p.y += p.vy; p.vy += 0.35; p.life -= 1;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        });
+        if (alive) requestAnimationFrame(frame);
+        else c.classList.add("hidden");
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function initScratchCanvas() {
+      isUnlocked = false;
+      const canvas = document.getElementById("scratchCanvas");
+      const ctx = canvas.getContext("2d");
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width || 360;
+      canvas.height = rect.height || 208;
+
+      ctx.globalCompositeOperation = "source-over";
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, "#cbd5e1");
+      grad.addColorStop(0.5, "#94a3b8");
+      grad.addColorStop(1, "#cbd5e1");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#1e293b";
+      ctx.font = "bold 16px Plus Jakarta Sans, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("GOSOK DI SINI", canvas.width / 2, canvas.height / 2 + 5);
+
+      const getPos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - r.left, y: clientY - r.top };
+      };
+
+      const scratch = (e) => {
+        if (!isDrawing || isUnlocked) return;
+        e.preventDefault();
+        const { x, y } = getPos(e);
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath();
+        ctx.arc(x, y, 24, 0, Math.PI * 2);
+        ctx.fill();
+        checkProgress(canvas, ctx);
+      };
+
+      canvas.onmousedown = () => (isDrawing = true);
+      canvas.onmouseup = () => (isDrawing = false);
+      canvas.onmouseleave = () => (isDrawing = false);
+      canvas.onmousemove = scratch;
+
+      canvas.ontouchstart = (e) => { isDrawing = true; scratch(e); };
+      canvas.ontouchend = () => (isDrawing = false);
+      canvas.ontouchmove = scratch;
+    }
+
+    async function checkProgress(canvas, ctx) {
+      if (isUnlocked) return;
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let transparent = 0;
+      const total = pixels.length / 4;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] === 0) transparent++;
+      }
+      if ((transparent / total) * 100 > 45) {
+        isUnlocked = true;
+        canvas.classList.add("hidden");
+        launchConfetti();
+
+        const orders = getLocalOrders();
+        const idx = orders.findIndex(o => o.id === currentOrder.id);
+        if (idx !== -1) {
+          orders[idx].status = "scratched";
+          orders[idx].scratchedAt = new Date().toISOString();
+          saveLocalOrders(orders); if (bc) bc.postMessage({ type: "orders" });
+        }
+        const scRes = await apiPost({ action: "mark_scratched", orderId: currentOrder.id });
+        if (scRes && scRes.order) {
+          currentOrder = scRes.order;
+          renderOrder(currentOrder);
+        }
+
+        if (db) {
+          try {
+            await updateDoc(doc(db, basePath, "orders", currentOrder.id), {
+              status: "scratched",
+              scratchedAt: serverTimestamp()
+            });
+          } catch (err) { console.error(err); }
+        } else if (idx !== -1) {
+          currentOrder = orders[idx];
+          renderOrder(currentOrder);
+        }
+        showToast("Selamat! Voucher terbuka & tercatat di admin.");
+      }
+    }
+
+    
+    const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("luckyscratch_v10") : null;
+    if (bc) {
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === "settings") {
+          appSettings = getLocalSettings();
+          applySettingsUI();
+        }
+        if (ev.data?.type === "orders" && currentOrder) {
+          loadOrderLocal(currentOrder.id, false);
+        }
+      };
+    }
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === STORE_SETTINGS) { appSettings = getLocalSettings(); applySettingsUI(); }
+      if (ev.key === STORE_ORDERS && currentOrder) { loadOrderLocal(currentOrder.id, false); }
+    });
+    async function fetchOrderCloud(orderId) {
+      try {
+        const res = await fetch(`${API_URL}?orderId=${encodeURIComponent(orderId)}`, { cache: "no-store" });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function syncCloudNow() {
+      const state = await apiGetState();
+      if (state && state.settings) {
+        appSettings = { ...DEFAULT_SETTINGS, ...state.settings };
+        localStorage.setItem(STORE_SETTINGS, JSON.stringify(appSettings));
+        applySettingsUI();
+      }
+      if (currentOrder && currentOrder.id) {
+        const od = await fetchOrderCloud(currentOrder.id);
+        if (od && od.ok && od.order) {
+          const found = od.order;
+          if (found.status !== currentOrder.status || found.voucherCode !== currentOrder.voucherCode) {
+            currentOrder = found;
+            renderOrder(found);
+          }
+        }
+      }
+    }
+    syncCloudNow();
+    setInterval(syncCloudNow, 2500);
+
+    const lastId = localStorage.getItem("ls_last_order");
+    if (lastId) {
+      document.getElementById("orderIdInput").value = lastId;
+      if (db) watchOrderFirestore(lastId);
+      else loadOrderLocal(lastId, false);
+    }
+  </script>
+</body>
+</html>

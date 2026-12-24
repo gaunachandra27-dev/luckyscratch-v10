@@ -1,0 +1,11 @@
+PANDUAN LUCKYSCRATCH V10 — SIAP PEMAKAIAN RAMAI (NETLIFY)
+=========================================================
+Peningkatan untuk trafik ramai:
+1. Penyimpanan per-order terpisah (order_<ID>) di Netlify Blobs -> mencegah konflik tulis bersamaan antar pembeli.
+2. Token sesi HMAC (Bearer) di server untuk aksi admin (konfirmasi pesanan & simpan pengaturan).
+3. Kode voucher disembunyikan di API saat status masih pending.
+4. Endpoint pembeli cek status per-order (?orderId=) agar lebih ringan.
+
+REKOMENDASI TAMBAHAN DI DASHBOARD NETLIFY:
+- Tambahkan Environment Variable: ADMIN_SESSION_SECRET (string acak panjang) di Site Settings -> Environment variables.
+- Ganti PIN admin default (admin123) setelah login pertama.
